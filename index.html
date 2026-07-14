@@ -214,7 +214,7 @@ let PACKS = []; // { name, cards: [{name, cmc}], colorKey: 'W'|'U'|'B'|'R'|'G'|'
 function colorKeyFor(cardList) {
   const basics = new Set();
   cardList.forEach(c => {
-    const nm = c.name.split(' // ')[0].trim();
+    const nm = (c.name || '').split(' // ')[0].trim();
     if (BASIC_COLOR[nm]) basics.add(BASIC_COLOR[nm]);
   });
   if (basics.size === 1) return { key: [...basics][0], multi: false };
@@ -243,20 +243,35 @@ function styleFor(colorKey) {
 
 async function loadCube() {
   const statusEl = document.getElementById('status');
+  let mainboard;
   try {
     const res = await fetch(`https://cubecobra.com/cube/api/cubeJSON/${CUBE_ID}`);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    const mainboard = (data.cards && data.cards.mainboard) || [];
+    mainboard = (data.cards && data.cards.mainboard) || [];
     if (!mainboard.length) throw new Error('Mainboard came back empty');
+  } catch (err) {
+    statusEl.textContent = `Couldn't load the cube: ${err.message}. If you're on a locked-down network, TLS inspection or a proxy may be blocking the request — try a different connection.`;
+    statusEl.classList.add('err');
+    return;
+  }
 
+  try {
     const groups = new Map();
     let untagged = 0;
+    let invalid = 0;
     mainboard.forEach(card => {
+      // CubeCobra's cubeJSON puts the canonical Scryfall data (name, colors, ...)
+      // under `details`; top-level fields are cube-specific overrides that aren't
+      // always present.
+      const name = (card.details && card.details.name) || card.name;
+      if (!name) { invalid++; return; }
+      const colors = card.colors || (card.details && card.details.colors) || [];
+
       const tag = (card.tags && card.tags[0]) ? card.tags[0] : null;
       if (!tag) { untagged++; return; }
       if (!groups.has(tag)) groups.set(tag, []);
-      groups.get(tag).push({ name: card.name, colors: card.colors || [] });
+      groups.get(tag).push({ name, colors });
     });
 
     PACKS = [...groups.entries()].map(([name, cards]) => {
@@ -266,13 +281,16 @@ async function loadCube() {
 
     if (!PACKS.length) throw new Error('No tags found on any card — packs need a tag per card to group by');
 
+    const notes = [];
+    if (untagged) notes.push(`${untagged} untagged`);
+    if (invalid) notes.push(`${invalid} invalid`);
     renderBoxContents();
-    statusEl.textContent = `Loaded ${PACKS.length} packs, ${mainboard.length} cards${untagged ? ` (${untagged} untagged cards ignored)` : ''}.`;
+    statusEl.textContent = `Loaded ${PACKS.length} packs, ${mainboard.length} cards${notes.length ? ` (${notes.join(', ')} cards ignored)` : ''}.`;
     statusEl.classList.remove('err');
     document.getElementById('openBtn').disabled = false;
     document.getElementById('openBtn').textContent = 'Open Packs';
   } catch (err) {
-    statusEl.textContent = `Couldn't load the cube: ${err.message}. If you're on a locked-down network, TLS inspection or a proxy may be blocking the request — try a different connection.`;
+    statusEl.textContent = `Couldn't load the cube: ${err.message}.`;
     statusEl.classList.add('err');
   }
 }
@@ -280,7 +298,7 @@ async function loadCube() {
 function renderBoxContents() {
   const grid = document.getElementById('box-grid');
   grid.innerHTML = '';
-  PACKS.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(p => {
+  PACKS.slice().sort((a,b)=>(a.name || '').localeCompare(b.name || '')).forEach(p => {
     const s = styleFor(p.colorKey);
     const div = document.createElement('div');
     div.className = 'box-item';
@@ -368,9 +386,9 @@ function renderHands(hands, forced) {
 
       const list = document.createElement('ul');
       list.className = 'pack-list';
-      pack.cards.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(c => {
+      pack.cards.slice().sort((a,b)=>(a.name || '').localeCompare(b.name || '')).forEach(c => {
         const li = document.createElement('li');
-        li.textContent = c.name;
+        li.textContent = c.name || '(unknown card)';
         list.appendChild(li);
       });
       packEl.appendChild(list);
