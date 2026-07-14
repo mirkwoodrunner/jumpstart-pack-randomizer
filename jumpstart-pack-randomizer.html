@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Jumpstart Box — Pack Randomizer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bitter:wght@600;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --felt: #1c2321;
+    --felt-2: #232b28;
+    --card-stock: #ede6d6;
+    --card-stock-2: #e2d9c4;
+    --ink: #211d17;
+    --w: #f8f4e3; --w-ink:#5c5233;
+    --u: #0e68ab; --u-ink:#ffffff;
+    --b: #2d2a26; --b-ink:#e8e3d8;
+    --r: #c22a2a; --r-ink:#ffffff;
+    --g: #1f7a45; --g-ink:#ffffff;
+    --gold: #b8922f; --gold-ink:#2a2210;
+    --unknown: #6b6259; --unknown-ink:#ffffff;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(ellipse at top, var(--felt-2), var(--felt));
+    color: var(--card-stock);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    padding: 32px 20px 60px;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  h1 {
+    font-family: 'Bitter', serif;
+    font-weight: 800;
+    font-size: clamp(28px, 5vw, 44px);
+    letter-spacing: 0.5px;
+    margin: 0 0 4px;
+    color: var(--card-stock);
+    text-shadow: 0 2px 0 rgba(0,0,0,0.4);
+  }
+  .subtitle {
+    color: #9aa39a;
+    font-size: 14px;
+    margin-bottom: 28px;
+    letter-spacing: 0.3px;
+  }
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex-wrap: wrap;
+    background: rgba(0,0,0,0.25);
+    border: 1px solid rgba(237,230,214,0.12);
+    border-radius: 10px;
+    padding: 16px 18px;
+    margin-bottom: 26px;
+  }
+  .controls label { font-size: 13px; color: #b9c2b8; font-weight: 500; }
+  .controls input[type=number] {
+    width: 64px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid rgba(237,230,214,0.25);
+    background: rgba(237,230,214,0.08);
+    color: var(--card-stock);
+    font-size: 15px;
+    font-family: 'IBM Plex Mono', monospace;
+  }
+  .tear-btn {
+    position: relative;
+    margin-left: auto;
+    font-family: 'Bitter', serif;
+    font-weight: 800;
+    font-size: 16px;
+    letter-spacing: 0.5px;
+    color: var(--ink);
+    background: linear-gradient(135deg, #f2e9c9, #d9c98a 45%, #f2e9c9 55%, #c7b46f);
+    background-size: 220% 220%;
+    border: none;
+    padding: 14px 26px;
+    cursor: pointer;
+    clip-path: polygon(6% 0%, 100% 0%, 100% 82%, 94% 100%, 0% 100%, 0% 18%);
+    transition: background-position 0.5s ease, transform 0.15s ease;
+    box-shadow: 0 3px 0 rgba(0,0,0,0.35);
+  }
+  .tear-btn:hover { background-position: 100% 50%; }
+  .tear-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.35); }
+  .tear-btn:disabled { opacity: 0.5; cursor: default; }
+  .status {
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 13px;
+    color: #c7a24a;
+    min-height: 18px;
+    margin-bottom: 18px;
+  }
+  .status.err { color: #e07b6b; }
+  .players {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 22px;
+    opacity: 0;
+    transform: translateY(6px);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+  .players.show { opacity: 1; transform: translateY(0); }
+  .player-block {
+    background: rgba(0,0,0,0.22);
+    border: 1px solid rgba(237,230,214,0.1);
+    border-radius: 12px;
+    padding: 16px;
+  }
+  .player-title {
+    font-family: 'Bitter', serif;
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: #b9c2b8;
+    margin: 0 0 12px;
+  }
+  .pack {
+    background: var(--card-stock);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 12px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.35);
+  }
+  .pack:last-child { margin-bottom: 0; }
+  .pack-head {
+    padding: 9px 14px;
+    font-family: 'Bitter', serif;
+    font-weight: 800;
+    font-size: 14px;
+    letter-spacing: 0.4px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .pack-count { font-family: 'IBM Plex Mono', monospace; font-size: 11px; font-weight: 500; opacity: 0.85; }
+  .pack-list {
+    list-style: none;
+    margin: 0;
+    padding: 10px 14px 12px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12.5px;
+    color: var(--ink);
+    line-height: 1.7;
+  }
+  .pack-list li { display: flex; justify-content: space-between; gap: 8px; }
+  .pack-list .ct { color: #7a7060; }
+  details.box {
+    margin-top: 32px;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid rgba(237,230,214,0.1);
+    border-radius: 10px;
+    padding: 14px 18px;
+  }
+  details.box summary {
+    cursor: pointer;
+    font-family: 'Bitter', serif;
+    font-weight: 800;
+    font-size: 13px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: #b9c2b8;
+  }
+  .box-grid {
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 8px;
+    font-family: 'IBM Plex Mono', monospace;
+    font-size: 12px;
+  }
+  .box-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: rgba(237,230,214,0.06);
+  }
+  .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Jumpstart Box</h1>
+  <div class="subtitle">Live pull from CubeCobra · packs grouped by tag · color read off each pack's basic lands</div>
+
+  <div class="controls">
+    <label for="players">Players</label>
+    <input type="number" id="players" min="1" max="10" value="2">
+    <button class="tear-btn" id="openBtn" disabled>Loading box…</button>
+  </div>
+  <div class="status" id="status">Fetching cube list…</div>
+
+  <div class="players" id="players-out"></div>
+
+  <details class="box" id="boxDetails" style="display:none">
+    <summary>Box contents (verify pack grouping)</summary>
+    <div class="box-grid" id="box-grid"></div>
+  </details>
+</div>
+
+<script>
+const CUBE_ID = 'ebaa35e8-111a-4f5e-a8f7-dd08fee0a670';
+const BASIC_COLOR = { Plains: 'W', Island: 'U', Swamp: 'B', Mountain: 'R', Forest: 'G' };
+const COLOR_NAME = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
+
+let PACKS = []; // { name, cards: [{name, cmc}], colorKey: 'W'|'U'|'B'|'R'|'G'|'multi'|'unknown', colors: Set }
+
+function colorKeyFor(cardList) {
+  const basics = new Set();
+  cardList.forEach(c => {
+    const nm = c.name.split(' // ')[0].trim();
+    if (BASIC_COLOR[nm]) basics.add(BASIC_COLOR[nm]);
+  });
+  if (basics.size === 1) return { key: [...basics][0], multi: false };
+  if (basics.size > 1) return { key: 'multi', multi: true, colors: basics };
+
+  // fallback: union of nonland card colors
+  const inferred = new Set();
+  cardList.forEach(c => (c.colors || []).forEach(col => inferred.add(col)));
+  if (inferred.size === 1) return { key: [...inferred][0], multi: false };
+  if (inferred.size > 1) return { key: 'multi', multi: true, colors: inferred };
+  return { key: 'unknown', multi: false };
+}
+
+function styleFor(colorKey) {
+  const map = {
+    W: { bg: 'var(--w)', ink: 'var(--w-ink)', label: 'White' },
+    U: { bg: 'var(--u)', ink: 'var(--u-ink)', label: 'Blue' },
+    B: { bg: 'var(--b)', ink: 'var(--b-ink)', label: 'Black' },
+    R: { bg: 'var(--r)', ink: 'var(--r-ink)', label: 'Red' },
+    G: { bg: 'var(--g)', ink: 'var(--g-ink)', label: 'Green' },
+    multi: { bg: 'var(--gold)', ink: 'var(--gold-ink)', label: 'Multicolor' },
+    unknown: { bg: 'var(--unknown)', ink: 'var(--unknown-ink)', label: 'Unclear' },
+  };
+  return map[colorKey] || map.unknown;
+}
+
+async function loadCube() {
+  const statusEl = document.getElementById('status');
+  try {
+    const res = await fetch(`https://cubecobra.com/cube/api/cubeJSON/${CUBE_ID}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    const mainboard = (data.cards && data.cards.mainboard) || [];
+    if (!mainboard.length) throw new Error('Mainboard came back empty');
+
+    const groups = new Map();
+    let untagged = 0;
+    mainboard.forEach(card => {
+      const tag = (card.tags && card.tags[0]) ? card.tags[0] : null;
+      if (!tag) { untagged++; return; }
+      if (!groups.has(tag)) groups.set(tag, []);
+      groups.get(tag).push({ name: card.name, colors: card.colors || [] });
+    });
+
+    PACKS = [...groups.entries()].map(([name, cards]) => {
+      const c = colorKeyFor(cards);
+      return { name, cards, colorKey: c.key, multi: c.multi };
+    });
+
+    if (!PACKS.length) throw new Error('No tags found on any card — packs need a tag per card to group by');
+
+    renderBoxContents();
+    statusEl.textContent = `Loaded ${PACKS.length} packs, ${mainboard.length} cards${untagged ? ` (${untagged} untagged cards ignored)` : ''}.`;
+    statusEl.classList.remove('err');
+    document.getElementById('openBtn').disabled = false;
+    document.getElementById('openBtn').textContent = 'Open Packs';
+  } catch (err) {
+    statusEl.textContent = `Couldn't load the cube: ${err.message}. If you're on a locked-down network, TLS inspection or a proxy may be blocking the request — try a different connection.`;
+    statusEl.classList.add('err');
+  }
+}
+
+function renderBoxContents() {
+  const grid = document.getElementById('box-grid');
+  grid.innerHTML = '';
+  PACKS.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(p => {
+    const s = styleFor(p.colorKey);
+    const div = document.createElement('div');
+    div.className = 'box-item';
+    div.innerHTML = `<span><span class="swatch" style="background:${s.bg}"></span>${p.name}</span><span>${p.cards.length} cards · ${s.label}</span>`;
+    grid.appendChild(div);
+  });
+  document.getElementById('boxDetails').style.display = 'block';
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function conflicts(a, b) {
+  // Same monocolor pack twice is a conflict. Multicolor/unknown packs never conflict.
+  return !a.multi && !b.multi && a.colorKey !== 'unknown' && a.colorKey === b.colorKey;
+}
+
+function tryDeal(players) {
+  const need = players * 2;
+  if (need > PACKS.length) return null;
+  const pool = shuffle(PACKS);
+  const hands = [];
+  const used = new Array(pool.length).fill(false);
+
+  for (let p = 0; p < players; p++) {
+    const firstIdx = used.findIndex(u => !u);
+    if (firstIdx === -1) return null;
+    used[firstIdx] = true;
+    const first = pool[firstIdx];
+
+    let secondIdx = -1;
+    for (let i = 0; i < pool.length; i++) {
+      if (used[i]) continue;
+      if (!conflicts(first, pool[i])) { secondIdx = i; break; }
+    }
+    if (secondIdx === -1) return null; // no valid partner left — signal caller to retry
+    used[secondIdx] = true;
+    hands.push([first, pool[secondIdx]]);
+  }
+  return hands;
+}
+
+function dealPacks(players) {
+  const attempts = 300;
+  for (let i = 0; i < attempts; i++) {
+    const hands = tryDeal(players);
+    if (hands) return { hands, forced: false };
+  }
+  // Fallback: relax the constraint just enough to seat everyone
+  const pool = shuffle(PACKS);
+  const hands = [];
+  for (let p = 0; p < players; p++) {
+    hands.push([pool[p * 2], pool[p * 2 + 1]]);
+  }
+  return { hands, forced: true };
+}
+
+function renderHands(hands, forced) {
+  const out = document.getElementById('players-out');
+  out.innerHTML = '';
+  hands.forEach((hand, idx) => {
+    const block = document.createElement('div');
+    block.className = 'player-block';
+    const title = document.createElement('div');
+    title.className = 'player-title';
+    title.textContent = `Player ${idx + 1}`;
+    block.appendChild(title);
+
+    hand.forEach(pack => {
+      const s = styleFor(pack.colorKey);
+      const packEl = document.createElement('div');
+      packEl.className = 'pack';
+      const head = document.createElement('div');
+      head.className = 'pack-head';
+      head.style.background = s.bg;
+      head.style.color = s.ink;
+      head.innerHTML = `<span>${pack.name}</span><span class="pack-count">${s.label} · ${pack.cards.length}</span>`;
+      packEl.appendChild(head);
+
+      const list = document.createElement('ul');
+      list.className = 'pack-list';
+      pack.cards.slice().sort((a,b)=>a.name.localeCompare(b.name)).forEach(c => {
+        const li = document.createElement('li');
+        li.textContent = c.name;
+        list.appendChild(li);
+      });
+      packEl.appendChild(list);
+      block.appendChild(packEl);
+    });
+    out.appendChild(block);
+  });
+
+  const statusEl = document.getElementById('status');
+  if (forced) {
+    statusEl.textContent = `Dealt ${hands.length} players. Couldn't fully avoid color repeats this time (not enough color variety left in the box) — check pack headers above.`;
+    statusEl.classList.add('err');
+  } else {
+    statusEl.textContent = `Dealt ${hands.length} players, no player has two packs of the same color.`;
+    statusEl.classList.remove('err');
+  }
+
+  out.classList.remove('show');
+  requestAnimationFrame(() => out.classList.add('show'));
+}
+
+document.getElementById('openBtn').addEventListener('click', () => {
+  const players = Math.max(1, Math.min(10, parseInt(document.getElementById('players').value, 10) || 1));
+  if (players * 2 > PACKS.length) {
+    document.getElementById('status').textContent = `Only ${PACKS.length} packs in the box — can't seat ${players} players at 2 packs each.`;
+    document.getElementById('status').classList.add('err');
+    return;
+  }
+  const { hands, forced } = dealPacks(players);
+  renderHands(hands, forced);
+});
+
+loadCube();
+</script>
+</body>
+</html>
